@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Presensi Sekolah Modern</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Config & Custom Styles -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            light: '#2dd4bf', // Teal 400
+                            DEFAULT: '#0f766e', // Teal 700
+                            dark: '#115e59', // Teal 800
+                            accent: '#3b82f6', // Blue 500
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f3f4f6;
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #0f766e 0%, #3b82f6 100%);
+        }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .scroll-hidden::-webkit-scrollbar {
+            display: none;
+        }
+        .scroll-hidden {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Custom Checkbox for Attendance */
+        .status-btn {
+            transition: all 0.2s ease;
+        }
+        .status-btn.active {
+            transform: scale(1.05);
+            font-weight: bold;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="font-sans text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <!-- LOGIN PAGE (Overlay) -->
+    <div id="login-page" class="fixed inset-0 z-50 gradient-bg flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md text-center animate-fade-in">
+            <div class="mb-6 flex justify-center">
+                <div class="w-20 h-20 bg-teal-100 rounded-full flex items-center justify-center text-teal-700 text-4xl">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-800 mb-2">E-Presensi Guru</h1>
+            <p class="text-gray-500 mb-8">Silakan masuk untuk memulai presensi</p>
+            
+            <form id="login-form" class="space-y-4">
+                <div class="text-left">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">NIP / Username</label>
+                    <input type="text" value="guru123" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none transition" placeholder="Masukkan NIP">
+                </div>
+                <div class="text-left">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                    <input type="password" value="password" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none transition" placeholder="Masukkan Password">
+                </div>
+                <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-lg shadow-lg transition duration-300 mt-4">
+                    MASUK <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+            </form>
+            <p class="mt-4 text-xs text-gray-400">Versi Demo 1.0</p>
+        </div>
+    </div>
+
+    <!-- MAIN APP (Hidden by default) -->
+    <div id="main-app" class="hidden flex-1 flex flex-col md:flex-row h-screen overflow-hidden">
+        
+        <!-- SIDEBAR (Desktop) / BOTTOM NAV (Mobile) -->
+        <nav class="md:w-64 bg-white shadow-xl z-20 flex flex-col justify-between hidden md:flex">
+            <div>
+                <div class="h-20 flex items-center px-8 border-b border-gray-100">
+                    <i class="fa-solid fa-school text-teal-600 text-2xl mr-3"></i>
+                    <span class="font-bold text-xl text-gray-800 tracking-tight">E-Sekolah</span>
+                </div>
+                <div class="p-4 space-y-2">
+                    <button onclick="switchView('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-teal-50 hover:text-teal-700 transition">
+                        <i class="fa-solid fa-chart-pie w-6"></i> Dashboard
+                    </button>
+                    <button onclick="switchView('presensi')" id="nav-presensi" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-teal-50 hover:text-teal-700 transition">
+                        <i class="fa-solid fa-clipboard-user w-6"></i> Input Presensi
+                    </button>
+                    <button onclick="switchView('riwayat')" id="nav-riwayat" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-teal-50 hover:text-teal-700 transition">
+                        <i class="fa-solid fa-clock-rotate-left w-6"></i> Riwayat & Export
+                    </button>
+                </div>
+            </div>
+            <div class="p-4 border-t border-gray-100">
+                <button onclick="logout()" class="w-full flex items-center px-4 py-3 text-red-500 rounded-xl hover:bg-red-50 transition">
+                    <i class="fa-solid fa-right-from-bracket w-6"></i> Keluar
+                </button>
+            </div>
+        </nav>
+
+        <!-- MOBILE HEADER -->
+        <header class="md:hidden bg-white shadow-sm p-4 flex justify-between items-center z-20 sticky top-0">
+            <div class="flex items-center">
+                <div class="w-10 h-10 bg-teal-100 rounded-full flex items-center justify-center text-teal-700 mr-3">
+                    <i class="fa-solid fa-user-tie"></i>
+                </div>
+                <div>
+                    <h2 class="font-bold text-sm">Halo, Pak Budi</h2>
+                    <p class="text-xs text-gray-500" id="mobile-clock">00:00</p>
+                </div>
+            </div>
+            <button onclick="logout()" class="text-gray-400 hover:text-red-500">
+                <i class="fa-solid fa-right-from-bracket text-xl"></i>
+            </button>
+        </header>
+
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 overflow-y-auto bg-gray-50 relative" id="content-area">
+            
+            <!-- DESKTOP HEADER -->
+            <header class="hidden md:flex justify-between items-center p-8 pb-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800" id="page-title">Dashboard</h1>
+                    <p class="text-gray-500 text-sm mt-1" id="current-date">Senin, 1 Januari 2024</p>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-right">
+                        <p class="font-bold text-gray-800">Budi Santoso, S.Pd</p>
+                        <p class="text-xs text-teal-600 font-semibold" id="realtime-clock">10:30 WIB</p>
+                    </div>
+                    <div class="w-12 h-12 bg-gradient-to-br from-teal-400 to-blue-500 rounded-full flex items-center justify-center text-white shadow-lg">
+                        <span class="font-bold text-lg">BS</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- VIEW: DASHBOARD -->
+            <div id="view-dashboard" class="view-section p-4 md:p-8 space-y-6">
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between h-32">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-gray-500 text-xs font-semibold uppercase tracking-wider">Total Siswa</p>
+                                <h3 class="text-2xl font-bold text-gray-800 mt-1" id="dash-total">216</h3>
+                            </div>
+                            <div class="p-2 bg-blue-50 rounded-lg text-blue-600">
+                                <i class="fa-solid fa-users"></i>
+                            </div>
+                        </div>
+                        <div class="w-full bg-gray-100 rounded-full h-1.5 mt-2">
+                            <div class="bg-blue-500 h-1.5 rounded-full" style="width: 100%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between h-32">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-gray-500 text-xs font-semibold uppercase tracking-wider">Hadir</p>
+                                <h3 class="text-2xl font-bold text-green-600 mt-1" id="dash-hadir">0</h3>
+                            </div>
+                            <div class="p-2 bg-green-50 rounded-lg text-green-600">
+                                <i class="fa-solid fa-check-circle"></i>
+                            </div>
+                        </div>
+                        <div class="w-full bg-gray-100 rounded-full h-1.5 mt-2">
+                            <div class="bg-green-500 h-1.5 rounded-full" id="bar-hadir" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between h-32">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-gray-500 text-xs font-semibold uppercase tracking-wider">Sakit / Izin</p>
+                                <h3 class="text-2xl font-bold text-yellow-600 mt-1" id="dash-sakitizin">0</h3>
+                            </div>
+                            <div class="p-2 bg-yellow-50 rounded-lg text-yellow-600">
+                                <i class="fa-solid fa-envelope-open-text"></i>
+                            </div>
+                        </div>
+                        <div class="w-full bg-gray-100 rounded-full h-1.5 mt-2">
+                            <div class="bg-yellow-500 h-1.5 rounded-full" id="bar-sakitizin" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between h-32">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-gray-500 text-xs font-semibold uppercase tracking-wider">Alpha</p>
+                                <h3 class="text-2xl font-bold text-red-600 mt-1" id="dash-alpha">0</h3>
+                            </div>
+                            <div class="p-2 bg-red-50 rounded-lg text-red-600">
+                                <i class="fa-solid fa-circle-xmark"></i>
+                            </div>
+                        </div>
+                        <div class="w-full bg-gray-100 rounded-full h-1.5 mt-2">
+                            <div class="bg-red-500 h-1.5 rounded-full" id="bar-alpha" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity / Quick Actions -->
+                <div class="grid md:grid-cols-3 gap-6">
+                    <div class="md:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                        <h3 class="font-bold text-lg text-gray-800 mb-4">Status Presensi Hari Ini</h3>
+                        <div class="space-y-4" id="class-progress-list">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-br from-teal-500 to-blue-600 rounded-2xl shadow-lg p-6 text-white flex flex-col justify-center items-center text-center">
+                        <div class="bg-white/20 p-4 rounded-full mb-4">
+                            <i class="fa-solid fa-plus text-3xl"></i>
+                        </div>
+                        <h3 class="font-bold text-xl mb-2">Mulai Presensi</h3>
+                        <p class="text-white/80 text-sm mb-6">Pilih kelas dan mulai catat kehadiran siswa.</p>
+                        <button onclick="switchView('presensi')" class="bg-white text-teal-700 font-bold py-2 px-6 rounded-lg shadow-md hover:bg-gray-100 transition w-full">
+                            Buka Menu Presensi
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: PRESENSI -->
+            <div id="view-presensi" class="view-section hidden p-4 md:p-8 pb-24 md:pb-8">
+                <!-- Controls -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm mb-6 sticky top-0 z-10 border border-gray-100">
+                    <div class="flex flex-col md:flex-row gap-4 justify-between items-center">
+                        <div class="w-full md:w-auto flex items-center gap-3">
+                            <div class="relative w-full md:w-64">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-solid fa-chalkboard-user text-gray-400"></i>
+                                </div>
+                                <select id="class-selector" onchange="loadStudents()" class="appearance-none w-full pl-10 pr-8 py-3 rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium text-gray-700">
+                                    <option value="" disabled selected>Pilih Kelas...</option>
+                                    <option value="1">Kelas 1</option>
+                                    <option value="2">Kelas 2</option>
+                                    <option value="3">Kelas 3</option>
+                                    <option value="4">Kelas 4</option>
+                                    <option value="5">Kelas 5</option>
+                                    <option value="6">Kelas 6</option>
+                                </select>
+                                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
+                                    <i class="fa-solid fa-chevron-down text-xs text-gray-500"></i>
+                                </div>
+                            </div>
+                            <div class="bg-teal-50 text-teal-700 px-4 py-3 rounded-xl font-medium text-sm whitespace-nowrap hidden md:block">
+                                <i class="fa-regular fa-calendar mr-2"></i> <span id="input-date-display">Hari ini</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex gap-2 w-full md:w-auto">
+                            <button onclick="markAll('H')" class="flex-1 px-4 py-2 bg-green-50 text-green-700 rounded-lg text-xs font-bold hover:bg-green-100 transition border border-green-200">
+                                Semua Hadir
+                            </button>
+                            <button onclick="saveAttendance()" class="flex-1 md:flex-none px-6 py-2 bg-blue-600 text-white rounded-xl font-bold shadow-lg hover:bg-blue-700 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-save"></i> Simpan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Student Grid -->
+                <div id="student-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <!-- Cards injected by JS -->
+                    <div class="text-center col-span-full py-12 text-gray-400">
+                        <i class="fa-solid fa-arrow-up text-4xl mb-4 animate-bounce"></i>
+                        <p>Silakan pilih kelas terlebih dahulu di atas.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: RIWAYAT -->
+            <div id="view-riwayat" class="view-section hidden p-4 md:p-8 pb-24 md:pb-8">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="p-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-center gap-4">
+                        <h2 class="font-bold text-lg">Riwayat Data Presensi</h2>
+                        <button onclick="exportToCSV()" class="bg-green-600 text-white px-5 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-file-excel"></i> Export Excel/CSV
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-gray-600">
+                            <thead class="bg-gray-50 text-gray-700 uppercase font-semibold text-xs">
+                                <tr>
+                                    <th class="px-6 py-4">Tanggal</th>
+                                    <th class="px-6 py-4">Kelas</th>
+                                    <th class="px-6 py-4 text-center">Hadir</th>
+                                    <th class="px-6 py-4 text-center">Sakit</th>
+                                    <th class="px-6 py-4 text-center">Izin</th>
+                                    <th class="px-6 py-4 text-center">Alpha</th>
+                                    <th class="px-6 py-4 text-center">Total</th>
+                                    <th class="px-6 py-4 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body" class="divide-y divide-gray-100">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- MOBILE BOTTOM NAV -->
+        <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around p-2 pb-safe z-30 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+            <button onclick="switchView('dashboard')" class="nav-item-mobile flex flex-col items-center p-2 rounded-lg text-gray-400 hover:text-teal-600 w-full">
+                <i class="fa-solid fa-chart-pie text-xl mb-1"></i>
+                <span class="text-[10px] font-medium">Dashboard</span>
+            </button>
+            <button onclick="switchView('presensi')" class="nav-item-mobile flex flex-col items-center p-2 rounded-lg text-gray-400 hover:text-teal-600 w-full">
+                <i class="fa-solid fa-clipboard-user text-xl mb-1"></i>
+                <span class="text-[10px] font-medium">Presensi</span>
+            </button>
+            <button onclick="switchView('riwayat')" class="nav-item-mobile flex flex-col items-center p-2 rounded-lg text-gray-400 hover:text-teal-600 w-full">
+                <i class="fa-solid fa-clock-rotate-left text-xl mb-1"></i>
+                <span class="text-[10px] font-medium">Riwayat</span>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- NOTIFICATION TOAST -->
+    <div id="toast" class="fixed bottom-20 md:bottom-10 right-4 transform translate-y-20 opacity-0 transition-all duration-300 z-50 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3">
+        <i class="fa-solid fa-circle-check text-green-400"></i>
+        <span id="toast-message">Berhasil disimpan!</span>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- DATA GENERATION & STATE ---
+        const TOTAL_CLASSES = 6;
+        const STUDENTS_PER_CLASS = 36;
+        let studentsDB = {}; 
+        let currentClass = null;
+        let attendanceBuffer = {}; // Temporary storage before save
+        let historyData = [];
+
+        // Generate Mock Data (Indonesian Names)
+        const firstNames = ["Andi", "Budi", "Citra", "Dewi", "Eko", "Fajar", "Gita", "Hendra", "Indah", "Joko", "Kartika", "Lestari", "Muhammad", "Nur", "Putri", "Rizky", "Siti", "Tono", "Utami", "Wahyu"];
+        const lastNames = ["Saputra", "Santoso", "Wijaya", "Kusuma", "Hidayat", "Pratama", "Nugroho", "Wibowo", "Sari", "Lestari", "Ramadhan", "Setiawan", "Kurniawan", "Puspa"];
+
+        function generateData() {
+            for (let c = 1; c <= TOTAL_CLASSES; c++) {
+                studentsDB[c] = [];
+                for (let s = 1; s <= STUDENTS_PER_CLASS; s++) {
+                    const fName = firstNames[Math.floor(Math.random() * firstNames.length)];
+                    const lName = lastNames[Math.floor(Math.random() * lastNames.length)];
+                    studentsDB[c].push({
+                        id: `K${c}-S${s}`,
+                        absen: s,
+                        name: `${fName} ${lName}`,
+                        class: c,
+                        gender: Math.random() > 0.5 ? 'L' : 'P'
+                    });
+                }
+            }
+            // Load history from local storage if any
+            const savedHistory = localStorage.getItem('presensi_history');
+            if (savedHistory) historyData = JSON.parse(savedHistory);
+        }
+
+        // --- APP INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            generateData();
+            startClock();
+            updateDashboard();
+            
+            // Login Form Handler
+            document.getElementById('login-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                document.getElementById('login-page').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                switchView('dashboard');
+            });
+        });
+
+        // --- NAVIGATION ---
+        function switchView(viewName) {
+            // Hide all views
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            
+            // Show selected
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            
+            // Update Title
+            const titles = { 'dashboard': 'Dashboard', 'presensi': 'Input Presensi', 'riwayat': 'Riwayat' };
+            document.getElementById('page-title').innerText = titles[viewName];
+
+            // Update Nav Active State
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('bg-teal-50', 'text-teal-700');
+                el.classList.add('text-gray-600');
+            });
+            document.querySelectorAll('.nav-item-mobile').forEach(el => {
+                el.classList.remove('text-teal-600');
+                el.classList.add('text-gray-400');
+            });
+
+            if(viewName !== 'login') {
+                const navId = `nav-${viewName}`;
+                const deskNav = document.getElementById(navId);
+                if(deskNav) {
+                    deskNav.classList.add('bg-teal-50', 'text-teal-700');
+                    deskNav.classList.remove('text-gray-600');
+                }
+                // Mobile highlight logic could be added here similar to desktop
+            }
+
+            if (viewName === 'dashboard') updateDashboard();
+            if (viewName === 'riwayat') renderHistory();
+        }
+
+        function logout() {
+            if(confirm('Apakah Anda yakin ingin keluar?')) {
+                location.reload();
+            }
+        }
+
+        // --- CLOCK ---
+        function startClock() {
+            const update = () => {
+                const now = new Date();
+                const optionsDate = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+                const dateStr = now.toLocaleDateString('id-ID', optionsDate);
+
+                document.getElementById('realtime-clock').innerText = timeStr;
+                document.getElementById('mobile-clock').innerText = timeStr;
+                document.getElementById('current-date').innerText = dateStr;
+                
+                const inputDateDisplay = document.getElementById('input-date-display');
+                if(inputDateDisplay) inputDateDisplay.innerText = dateStr;
+            };
+            update();
+            setInterval(update, 1000);
+        }
+
+        // --- CORE PRESENCE LOGIC ---
+        function loadStudents() {
+            const classId = document.getElementById('class-selector').value;
+            currentClass = classId;
+            const grid = document.getElementById('student-grid');
+            grid.innerHTML = '';
+            
+            // Initialize buffer for this class
+            attendanceBuffer[classId] = {};
+
+            studentsDB[classId].forEach(student => {
+                // Default status is null (or check if already saved for today?)
+                // For simplicity, we start fresh or load from local buffer
+                attendanceBuffer[classId][student.id] = 'H'; // Default Hadir for ease
+
+                const card = document.createElement('div');
+                card.className = 'bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col gap-3 animate-fade-in card-hover';
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center font-bold text-gray-500 text-sm">
+                                ${student.absen}
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-gray-800 text-sm leading-tight">${student.name}</h4>
+                                <span class="text-xs text-gray-400">NIS: 2024${student.class}${student.absen.toString().padStart(3,'0')}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2 mt-1" id="btn-group-${student.id}">
+                        <button onclick="setStatus('${student.id}', 'H')" class="status-btn active py-2 rounded-lg text-xs font-bold bg-green-100 text-green-700 border border-green-200" data-status="H">H</button>
+                        <button onclick="setStatus('${student.id}', 'I')" class="status-btn py-2 rounded-lg text-xs font-bold bg-gray-50 text-gray-400 border border-gray-100 hover:bg-yellow-50 hover:text-yellow-600" data-status="I">I</button>
+                        <button onclick="setStatus('${student.id}', 'S')" class="status-btn py-2 rounded-lg text-xs font-bold bg-gray-50 text-gray-400 border border-gray-100 hover:bg-blue-50 hover:text-blue-600" data-status="S">S</button>
+                        <button onclick="setStatus('${student.id}', 'A')" class="status-btn py-2 rounded-lg text-xs font-bold bg-gray-50 text-gray-400 border border-gray-100 hover:bg-red-50 hover:text-red-600" data-status="A">A</button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function setStatus(studentId, status) {
+            // Update Data
+            attendanceBuffer[currentClass][studentId] = status;
+
+            // Update UI
+            const btnGroup = document.getElementById(`btn-group-${studentId}`);
+            const buttons = btnGroup.querySelectorAll('button');
+            
+            buttons.forEach(btn => {
+                const btnStatus = btn.dataset.status;
+                // Reset styling
+                btn.className = `status-btn py-2 rounded-lg text-xs font-bold border border-gray-100 bg-gray-50 text-gray-400`;
+                
+                if (btnStatus === status) {
+                    btn.classList.add('active');
+                    btn.classList.remove('bg-gray-50', 'text-gray-400');
+                    if (status === 'H') btn.classList.add('bg-green-100', 'text-green-700', 'border-green-200');
+                    if (status === 'I') btn.classList.add('bg-yellow-100', 'text-yellow-700', 'border-yellow-200');
+                    if (status === 'S') btn.classList.add('bg-blue-100', 'text-blue-700', 'border-blue-200');
+                    if (status === 'A') btn.classList.add('bg-red-100', 'text-red-700', 'border-red-200');
+                } 
+            });
+        }
+
+        function markAll(status) {
+            if (!currentClass) return showToast('Pilih kelas dulu!', true);
+            studentsDB[currentClass].forEach(student => {
+                setStatus(student.id, status);
+            });
+        }
+
+        function saveAttendance() {
+            if (!currentClass) return showToast('Pilih kelas dulu!', true);
+
+            const now = new Date();
+            const recordId = Date.now();
+            const counts = { H: 0, S: 0, I: 0, A: 0 };
+            const studentDetails = [];
+
+            // Calculate summaries
+            for (const [sid, status] of Object.entries(attendanceBuffer[currentClass])) {
+                counts[status]++;
+                // Find student name
+                const sObj = studentsDB[currentClass].find(s => s.id === sid);
+                studentDetails.push({
+                    name: sObj.name,
+                    absen: sObj.absen,
+                    status: status
+                });
+            }
+
+            const record = {
+                id: recordId,
+                date: now.toLocaleDateString('id-ID'),
+                timestamp: now.toISOString(),
+                class: currentClass,
+                summary: counts,
+                details: studentDetails
+            };
+
+            // Remove existing record for same date/class if needed (omitted for simplicity, append only)
+            // Filter out old records for this class/date combination to simulate overwrite
+            historyData = historyData.filter(h => !(h.date === record.date && h.class === record.class));
+            
+            historyData.unshift(record);
+            localStorage.setItem('presensi_history', JSON.stringify(historyData));
+
+            showToast('Data Presensi Kelas ' + currentClass + ' Berhasil Disimpan!');
+            updateDashboard();
+        }
+
+        // --- DASHBOARD LOGIC ---
+        function updateDashboard() {
+            // Calculate totals from history for TODAY
+            const today = new Date().toLocaleDateString('id-ID');
+            let totalH = 0, totalS = 0, totalI = 0, totalA = 0;
+            
+            // Check which classes have submitted today
+            const classesSubmitted = new Set();
+
+            historyData.forEach(rec => {
+                if (rec.date === today) {
+                    totalH += rec.summary.H;
+                    totalS += rec.summary.S;
+                    totalI += rec.summary.I;
+                    totalA += rec.summary.A;
+                    classesSubmitted.add(rec.class);
+                }
+            });
+
+            // Animate Numbers
+            animateValue("dash-total", 216); // Static Total
+            animateValue("dash-hadir", totalH);
+            animateValue("dash-sakitizin", totalS + totalI);
+            animateValue("dash-alpha", totalA);
+
+            // Update Progress Bars
+            const totalRecorded = totalH + totalS + totalI + totalA;
+            const refTotal = totalRecorded > 0 ? totalRecorded : 1; // Avoid divide by zero visual
+            
+            document.getElementById('bar-hadir').style.width = `${(totalH/refTotal)*100}%`;
+            document.getElementById('bar-sakitizin').style.width = `${((totalS+totalI)/refTotal)*100}%`;
+            document.getElementById('bar-alpha').style.width = `${(totalA/refTotal)*100}%`;
+
+            // Update Class List Status
+            const classListEl = document.getElementById('class-progress-list');
+            classListEl.innerHTML = '';
+            
+            for(let c=1; c<=6; c++) {
+                const isDone = classesSubmitted.has(c.toString());
+                const item = document.createElement('div');
+                item.className = 'flex justify-between items-center p-3 rounded-lg ' + (isDone ? 'bg-green-50 border border-green-100' : 'bg-gray-50 border border-gray-100');
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${isDone ? 'bg-green-200 text-green-800' : 'bg-gray-200 text-gray-500'}">
+                            ${c}
+                        </div>
+                        <span class="font-medium text-gray-700">Kelas ${c}</span>
+                    </div>
+                    <span class="text-xs font-bold px-2 py-1 rounded ${isDone ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-500'}">
+                        ${isDone ? 'Sudah Presensi' : 'Belum'}
+                    </span>
+                `;
+                classListEl.appendChild(item);
+            }
+        }
+
+        // --- HISTORY & EXPORT ---
+        function renderHistory() {
+            const tbody = document.getElementById('history-table-body');
+            tbody.innerHTML = '';
+
+            if (historyData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-gray-400">Belum ada data presensi.</td></tr>';
+                return;
+            }
+
+            historyData.forEach(rec => {
+                const total = rec.summary.H + rec.summary.S + rec.summary.I + rec.summary.A;
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition border-b border-gray-50 last:border-0';
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-medium">${rec.date}</td>
+                    <td class="px-6 py-4">Kelas ${rec.class}</td>
+                    <td class="px-6 py-4 text-center text-green-600 font-bold">${rec.summary.H}</td>
+                    <td class="px-6 py-4 text-center text-blue-600">${rec.summary.S}</td>
+                    <td class="px-6 py-4 text-center text-yellow-600">${rec.summary.I}</td>
+                    <td class="px-6 py-4 text-center text-red-600 font-bold">${rec.summary.A}</td>
+                    <td class="px-6 py-4 text-center text-gray-500">${total}</td>
+                    <td class="px-6 py-4 text-center"><span class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full">Selesai</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function exportToCSV() {
+            if (historyData.length === 0) return showToast('Tidak ada data untuk diexport', true);
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Tanggal,Kelas,Nama Siswa,Nomor Absen,Status\n";
+
+            historyData.forEach(rec => {
+                rec.details.forEach(student => {
+                    let statusFull = 'Alpha';
+                    if (student.status === 'H') statusFull = 'Hadir';
+                    if (student.status === 'S') statusFull = 'Sakit';
+                    if (student.status === 'I') statusFull = 'Izin';
+                    
+                    csvContent += `${rec.date},Kelas ${rec.class},"${student.name}",${student.absen},${statusFull}\n`;
+                });
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `laporan_presensi_${new Date().toLocaleDateString('id-ID')}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- UTILS ---
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            const icon = toast.querySelector('i');
+            
+            msgEl.innerText = msg;
+            if(isError) {
+                icon.className = 'fa-solid fa-circle-exclamation text-red-400';
+            } else {
+                icon.className = 'fa-solid fa-circle-check text-green-400';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function animateValue(id, end) {
+            const obj = document.getElementById(id);
+            if(!obj) return;
+            // Simple animation
+            obj.innerText = end;
+        }
+
+    </script>
+</body>
+</html>
